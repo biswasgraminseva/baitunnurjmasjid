@@ -1,4 +1,5 @@
 const API_URL = "https://script.google.com/macros/s/AKfycbzQsneq4JVekCXSghchkgEPwB1ceDUoXWaU4p_OkCEMshuW5KzCvpfvQXTCBbDaDMF0/exec";
+let publicAccountRows = [];
 
 function escapeHTML(str) {
   return String(str || '')
@@ -23,6 +24,10 @@ function showSection(sectionId) {
       link.classList.remove('active');
     }
   });
+
+  if (sectionId === 'accounts') {
+    loadPublicAccounts();
+  }
 }
 
 function openSection(event, sectionId) {
@@ -86,23 +91,109 @@ async function submitDeathCert(e) {
     phone: document.getElementById('d-phone').value.trim()
   };
 
-  await sendToSheet(d);
+  const ok = await sendToSheet(d);
+  if (ok) {
+    alert("জানাজা আবেদন জমা হয়েছে। মসজিদ কমিটি এটি যাচাই করবে।");
+    e.target.reset();
+  }
+}
 
-  document.getElementById('print-area').innerHTML = `
-    <div style="border:1px solid #ccc; padding:20px; margin-top:15px; border-radius:8px; background:#fff;">
-      <h3 style="text-align:center; color:#0b6b3a;">পাইকারডাঙ্গা বায়তুন-নূর জামে মসজিদ</h3>
-      <p style="text-align:center; font-weight:bold;">মৃত্যু সংক্রান্ত প্রত্যয়নের আবেদনপত্র</p>
-      <hr style="margin:10px 0;">
-      <p style="margin:6px 0;"><b>মৃত ব্যক্তির নাম:</b> ${escapeHTML(d.deadName)}</p>
-      <p style="margin:6px 0;"><b>পিতা/স্বামীর নাম:</b> ${escapeHTML(d.father)}</p>
-      <p style="margin:6px 0;"><b>বয়স:</b> ${escapeHTML(d.age)} বছর</p>
-      <p style="margin:6px 0;"><b>মৃত্যুর তারিখ:</b> ${escapeHTML(d.date)}</p>
-      <p style="margin:6px 0;"><b>আবেদনকারী:</b> ${escapeHTML(d.applicant)}, <b>ফোন:</b> ${escapeHTML(d.phone)}</p>
-      <br><br>
-      <p style="text-align:right; margin-top:30px;">.......................<br>সেক্রেটারির স্বাক্ষর</p>
-    </div>
-  `;
-  window.print();
+function normalizeAccountRecord(item) {
+  const rawType = String(item.Type || item.type || '').toLowerCase();
+  const isIncome = rawType.includes('income') || rawType.includes('আয়') || rawType.includes('আয়');
+  const amount = Number(item.Amount ?? item.amount ?? 0) || 0;
+  return {
+    date: item.Date || item.date || item.Timestamp || '',
+    category: isIncome ? 'আয়' : 'ব্যয়',
+    isIncome,
+    title: item.Title || item.title || item.Description || item.Particulars || '',
+    amount
+  };
+}
+
+async function loadPublicAccounts() {
+  const listEl = document.getElementById('public-accounts-list');
+  if (listEl) listEl.innerText = "হিসাব লোড হচ্ছে...";
+
+  try {
+    const res = await fetch(API_URL + "?type=accounts");
+    if (!res.ok) throw new Error("Accounts fetch failed");
+    const data = await res.json();
+    const rows = Array.isArray(data) ? data.map(normalizeAccountRecord) : [];
+    publicAccountRows = rows;
+
+    let totalIncome = 0;
+    let totalExpense = 0;
+    rows.forEach(r => {
+      if (r.isIncome) totalIncome += r.amount;
+      else totalExpense += r.amount;
+    });
+    const balance = totalIncome - totalExpense;
+
+    const incEl = document.getElementById('public-total-income');
+    const expEl = document.getElementById('public-total-expense');
+    const balEl = document.getElementById('public-balance');
+
+    if (incEl) incEl.innerText = `₹${totalIncome.toLocaleString('en-IN')}`;
+    if (expEl) expEl.innerText = `₹${totalExpense.toLocaleString('en-IN')}`;
+    if (balEl) balEl.innerText = `₹${balance.toLocaleString('en-IN')}`;
+
+    if (listEl) {
+      if (!rows.length) {
+        listEl.innerHTML = `<p class="notice">এখনও কোনো আয় বা ব্যয়ের হিসাব যুক্ত করা হয়নি।</p>`;
+      } else {
+        listEl.innerHTML = rows.map(r => `
+          <div class="notice" style="border-left-color:${r.isIncome ? '#27ae60' : '#e74c3c'};">
+            <b>${escapeHTML(r.category)}</b> — ${escapeHTML(r.title)}<br>
+            <span>পরিমাণ: <b>₹${Number(r.amount).toLocaleString('en-IN')}</b></span> |
+            <small>${escapeHTML(r.date)}</small>
+          </div>
+        `).join('');
+      }
+    }
+  } catch (err) {
+    console.error("Public accounts error:", err);
+    if (listEl) {
+      listEl.innerHTML = `<p style="color:#c0392b;">হিসাব লোড করা যায়নি। অনুগ্রহ করে পরে আবার চেষ্টা করুন।</p>`;
+    }
+  }
+}
+
+function downloadAccountsExcel() {
+  if (!publicAccountRows.length) {
+    alert("ডাউনলোড করার মতো কোনো হিসাবের তথ্য নেই।");
+    return;
+  }
+
+  let totalIncome = 0;
+  let totalExpense = 0;
+  publicAccountRows.forEach(r => {
+    if (r.isIncome) totalIncome += r.amount;
+    else totalExpense += r.amount;
+  });
+
+  const csvRows = [
+    ["তারিখ", "ধরন", "বিবরণ", "টাকার পরিমাণ"],
+    ...publicAccountRows.map(r => [r.date, r.category, r.title, r.amount]),
+    [],
+    ["মোট আয়", totalIncome],
+    ["মোট ব্যয়", totalExpense],
+    ["বর্তমান স্থিতি", totalIncome - totalExpense]
+  ];
+
+  const csvContent = csvRows
+    .map(row => row.map(cell => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(","))
+    .join("\n");
+
+  const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.setAttribute("download", "PBNJ_Masjid_Accounts.csv");
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
 }
 
 async function loadPrayerTimes() {
@@ -185,7 +276,7 @@ async function loadPrayerTimes() {
 
 document.addEventListener('DOMContentLoaded', () => {
   const hashId = (window.location.hash || '').replace('#', '');
-  const validIds = ['history', 'rules', 'donation', 'notice', 'timetable', 'death', 'complaint', 'advice'];
+  const validIds = ['history', 'rules', 'donation', 'notice', 'timetable', 'accounts', 'death', 'complaint', 'advice'];
   showSection(validIds.includes(hashId) ? hashId : 'history');
   loadPrayerTimes();
 });

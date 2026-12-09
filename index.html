@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>পাইকারডাঙ্গা বায়তুন-নূর জামে মসজিদ</title>
+  <title>পাইকারডাঙ্গা উত্তরপাড়া বায়তুন-নূর জামে মসজিদ</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;600;700&display=swap" rel="stylesheet">
@@ -12,7 +12,7 @@
 <body>
 <header class="no-print">
   <div style="font-size:36px;">🕌</div>
-  <h1>পাইকারডাঙ্গা বায়তুন-নূর জামে মসজিদ</h1>
+  <h1>পাইকারডাঙ্গা উত্তরপাড়া বায়তুন-নূর জামে মসজিদ</h1>
   <p>স্থাপিত: ২০২৩ | পাইকারডাঙ্গা, ইটিন্ডা, বসিরহাট, উত্তর ২৪ পরগনা, পশ্চিমবঙ্গ - ৭৪৩২৯২</p>
   <p>ফোন / WhatsApp: 9635194517 | Email: biswasgraminseva@gmail.com</p>
 </header>
@@ -23,6 +23,7 @@
   <a href="#donation" data-section="donation" onclick="openSection(event, 'donation')">দান</a>
   <a href="#notice" data-section="notice" onclick="openSection(event, 'notice')">নোটিশ</a>
   <a href="#timetable" data-section="timetable" onclick="openSection(event, 'timetable')">সময়সূচী</a>
+  <a href="#accounts" data-section="accounts" onclick="openSection(event, 'accounts')">আয় ও ব্যয়</a>
   <a href="#death" data-section="death" onclick="openSection(event, 'death')">জানাজা আবেদন</a>
   <a href="#complaint" data-section="complaint" onclick="openSection(event, 'complaint')">অভিযোগ</a>
   <a href="#advice" data-section="advice" onclick="openSection(event, 'advice')">পরামর্শ</a>
@@ -69,11 +70,11 @@
     </section>
 
     <section id="timetable" class="tab-section" style="display:none;">
-      <h2>৫. আজকের নামাজের সময়সূচী - বসিরহাট</h2>
+      <h2>৫. আজকের নামাজের সময়সূচী - পাইকারডাঙ্গা উত্তরপারা বায়তুন-নূর জামে মসজিদ</h2>
       <div style="background: linear-gradient(135deg, #0b6b3a, #128a4d); color:#fff; padding:18px; border-radius:12px; text-align:center;">
         <p id="today-date" style="font-size:15px; opacity:0.9;">লোড হচ্ছে...</p>
         <h3 style="margin:8px 0;">আজকের নামাজের সময়</h3>
-        <p style="font-size:12px; opacity:0.8;">বসিরহাট, উত্তর ২৪ পরগনা - অটো আপডেট</p>
+        <p style="font-size:12px; opacity:0.8;">পাইকারডাঙ্গা,ইটিন্ডা, বসিরহাট, উত্তর ২৪ পরগনা - অটো আপডেট</p>
       </div>
       <div id="prayer-cards" style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px;"></div>
       <div style="background:#fff8e1; padding:12px; border-radius:8px; margin-top:12px; border-left:4px solid #ffb300;">
@@ -87,22 +88,48 @@
       </div>
     </section>
 
+    <section id="accounts" class="tab-section" style="display:none;">
+      <h2>৬. মসজিদের আয় ও ব্যয়ের হিসাব (শুধুমাত্র দেখার জন্য)</h2>
+      <div class="summary-grid">
+        <div class="summary-card income-card">
+          <div>মোট আয়</div>
+          <div id="public-total-income" class="summary-amount">₹০</div>
+        </div>
+        <div class="summary-card expense-card">
+          <div>মোট ব্যয়</div>
+          <div id="public-total-expense" class="summary-amount">₹০</div>
+        </div>
+        <div class="summary-card balance-card">
+          <div>বর্তমান স্থিতি</div>
+          <div id="public-balance" class="summary-amount">₹০</div>
+        </div>
+      </div>
+
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin:12px 0;">
+        <button type="button" onclick="loadPublicAccounts()">🔄 হিসাব রিফ্রেশ</button>
+        <button type="button" onclick="downloadAccountsExcel()" style="background:#1d6f42;">📊 Excel ডাউনলোড</button>
+      </div>
+
+      <div id="public-accounts-list">হিসাব লোড হচ্ছে...</div>
+    </section>
+
     <section id="death" class="tab-section" style="display:none;">
-      <h2>৬. মৃত্যুর পর জানাজার প্রত্যয়নের আবেদন</h2>
+      <h2>৭. মৃত্যুর পর জানাজার প্রত্যয়নের আবেদন</h2>
       <form onsubmit="submitDeathCert(event)">
         <input id="d-name" placeholder="মৃত ব্যক্তির নাম" required>
         <input id="d-father" placeholder="পিতা / স্বামীর নাম" required>
         <input id="d-age" type="number" min="0" placeholder="বয়স" required>
         <input id="d-date" type="date" required>
         <input id="d-applicant" placeholder="আবেদনকারীর নাম" required>
+		<input id="d-applicant" placeholder="মৃত ব্যক্তির সঙ্গে আবেদনকারীর সম্পর্ক" required>
         <input id="d-phone" type="tel" placeholder="আবেদনকারীর ফোন" required>
-        <button type="submit">আবেদন করুন ও প্রিন্ট করুন</button>
+        <button type="submit">আবেদন জমা দিন</button>
       </form>
-      <p style="font-size:13px;color:#555; margin-top:8px;">বিঃদ্রঃ মসজিদের প্রত্যয়ন সামাজিক কাজে লাগবে। সরকারি কাজের জন্য পঞ্চায়েত থেকে Death Certificate নিতে হবে।</p>
+      <p style="font-size:13px;color:#555; margin-top:8px;">বিঃদ্রঃ- আবেদন জমা হওয়ার পর মসজিদ কমিটি যাচাই করবে। কতৃপক্ষ প্রত্যয়নপত্র প্রদান করার জন্য ফোন করবে। সরকারি কাজের জন্য পঞ্চায়েত থেকে Death Certificate নিতে হবে।</p>
     </section>
 
     <section id="complaint" class="tab-section" style="display:none;">
-      <h2>৭. অভিযোগ</h2>
+      <h2>৮. অভিযোগ</h2>
       <form onsubmit="submitComplaint(event)">
         <input id="c-name" placeholder="আপনার নাম" required>
         <input id="c-phone" type="tel" placeholder="ফোন নম্বর" required>
@@ -112,19 +139,18 @@
     </section>
 
     <section id="advice" class="tab-section" style="display:none;">
-      <h2>৮. পরামর্শ</h2>
+      <h2>৯. পরামর্শ</h2>
       <form onsubmit="submitAdvice(event)">
         <input id="a-name" placeholder="আপনার নাম" required>
+		<input id="c-phone" type="tel" placeholder="ফোন নম্বর" required>
         <textarea id="a-msg" placeholder="পরামর্শ লিখুন" required></textarea>
         <button type="submit">জমা দিন</button>
       </form>
     </section>
   </div>
-
-  <div id="print-area"></div>
 </div>
 
-<div class="footer no-print">© পাইকারডাঙ্গা বায়তুন-নূর জামে মসজিদ | সেক্রেটারি: আলিম বাবু গাজী</div>
+<div class="footer no-print">© পাইকারডাঙ্গা উত্তরপাড়া বায়তুন-নূর জামে মসজিদ |মসজিদ কমিটি মসজিদ.............(asbiswas) </div>
 <script src="app.js"></script>
 </body>
 </html>

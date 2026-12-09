@@ -12,20 +12,59 @@
 <body>
 <header class="no-print">
   <h1>এডমিন প্যানেল</h1>
-  <p>পাইকারডাঙ্গা বায়তুন-নূর জামে মসজিদ</p>
+  <p>পাইকারডাঙ্গা উত্তরপাড়া বায়তুন-নূর জামে মসজিদ</p>
 </header>
 
 <div class="container no-print" id="login-box">
   <h2>লগইন</h2>
-  <input type="password" id="admin-pass" placeholder="পাসওয়ার্ড দিন" onkeydown="if(event.key==='Enter') login()">
+  <div class="password-wrap">
+    <input type="password" id="admin-pass" placeholder="পাসওয়ার্ড দিন" onkeydown="if(event.key==='Enter') login()">
+    <button type="button" class="toggle-pass-btn" onclick="togglePasswordVisibility()" aria-label="পাসওয়ার্ড দেখুন বা লুকান">👁️</button>
+  </div>
   <button type="button" onclick="login()">লগইন</button>
 </div>
 
 <div class="container no-print" id="panel" style="display:none">
-  <button type="button" onclick="loadPanel()">🔄 রিফ্রেশ</button>
+  <div style="display:flex; gap:8px; flex-wrap:wrap;">
+    <button type="button" onclick="loadPanel()">🔄 রিফ্রেশ</button>
+    <button type="button" onclick="downloadAdminAccountsExcel()" style="background:#1d6f42;">📊 আয়-ব্যয় Excel ডাউনলোড</button>
+  </div>
+
+  <h2>আয় ও ব্যয়ের হিসাব (এডমিন নিয়ন্ত্রণ)</h2>
+  <div class="summary-grid">
+    <div class="summary-card income-card">
+      <div>মোট আয়</div>
+      <div id="admin-total-income" class="summary-amount">₹০</div>
+    </div>
+    <div class="summary-card expense-card">
+      <div>মোট ব্যয়</div>
+      <div id="admin-total-expense" class="summary-amount">₹০</div>
+    </div>
+    <div class="summary-card balance-card">
+      <div>বর্তমান স্থিতি</div>
+      <div id="admin-balance" class="summary-amount">₹০</div>
+    </div>
+  </div>
+
+  <form onsubmit="addAccountEntry(event)" class="account-form">
+    <label>ধরন:</label>
+    <select id="acc-type" required>
+      <option value="আয়">আয়</option>
+      <option value="ব্যয়">ব্যয়</option>
+    </select>
+    <label>তারিখ:</label>
+    <input type="date" id="acc-date" required>
+    <label>বিবরণ:</label>
+    <input id="acc-title" placeholder="যেমন: জুমার দান / বিদ্যুৎ বিল / মেরামত" required>
+    <label>টাকার পরিমাণ:</label>
+    <input type="number" min="0" step="any" id="acc-amount" placeholder="টাকার পরিমাণ লিখুন" required>
+    <button type="submit">➕ হিসাব যুক্ত করুন</button>
+  </form>
+
+  <div id="admin-account-list">হিসাব লোড হচ্ছে...</div>
 
   <div id="cert-editor" style="display:none; background:#f2fbf5; border:1px solid #0b6b3a; padding:15px; border-radius:8px; margin-top:15px;">
-    <h3 style="color:#0b6b3a; margin-bottom:10px;">📝 সার্টিফিকেটের তথ্য যাচাই ও সম্পাদনা</h3>
+    <h3 style="color:#0b6b3a; margin-bottom:10px;">📝 সার্টিফিকেটের তথ্য ও বয়ান সম্পাদনা</h3>
     <label>মৃত ব্যক্তির নাম:</label>
     <input id="edit-dead-name" placeholder="মৃত ব্যক্তির নাম">
     <label>পিতা / স্বামীর নাম:</label>
@@ -40,8 +79,8 @@
     <input id="edit-relation" placeholder="যেমন: পুত্র / কন্যা / স্ত্রী / ভাই / আত্মীয়">
     <label>আবেদনকারীর ফোন নম্বর:</label>
     <input id="edit-phone" placeholder="ফোন নম্বর">
-    <label>অতিরিক্ত ডিটেলস / মন্তব্য:</label>
-    <textarea id="edit-details" placeholder="জানাজার সময়, স্থান বা অন্যান্য প্রয়োজনীয় তথ্য লিখুন"></textarea>
+    <label>প্রত্যয়নের বয়ান:</label>
+    <textarea id="edit-bayan" rows="4"></textarea>
     <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:8px;">
       <button type="button" onclick="printEditedCertificate()">🖨️ প্রিন্ট করুন</button>
       <button type="button" onclick="closeCertEditor()" style="background:#555;">বন্ধ করুন</button>
@@ -62,6 +101,7 @@
 <script>
 const API_URL = "https://script.google.com/macros/s/AKfycbzQsneq4JVekCXSghchkgEPwB1ceDUoXWaU4p_OkCEMshuW5KzCvpfvQXTCBbDaDMF0/exec";
 let deathsData = [];
+let adminAccountsData = [];
 
 function escapeHTML(str) {
   return String(str || '')
@@ -72,10 +112,26 @@ function escapeHTML(str) {
     .replace(/'/g, "&#039;");
 }
 
+function togglePasswordVisibility() {
+  const input = document.getElementById('admin-pass');
+  const btn = document.querySelector('.toggle-pass-btn');
+  if (input.type === 'password') {
+    input.type = 'text';
+    btn.textContent = '🙈';
+  } else {
+    input.type = 'password';
+    btn.textContent = '👁️';
+  }
+}
+
 function login() {
-  if (document.getElementById('admin-pass').value === "Abusayeed@7") {
+  if (document.getElementById('admin-pass').value === "admin123") {
     document.getElementById('login-box').style.display = "none";
     document.getElementById('panel').style.display = "block";
+    const dateInput = document.getElementById('acc-date');
+    if (dateInput && !dateInput.value) {
+      dateInput.value = new Date().toISOString().split('T')[0];
+    }
     loadPanel();
   } else {
     alert("ভুল পাসওয়ার্ড");
@@ -84,6 +140,18 @@ function login() {
 
 function logout() {
   location.reload();
+}
+
+function buildDefaultBayan(d) {
+  const deadName = d.DeadName || '................';
+  const father = d.Father || '................';
+  const age = d.Age || '....';
+  const deathDate = d.DeathDate || '................';
+  const applicant = d.Applicant || '................';
+  const relation = d.Relation || '................';
+  const phone = d.Phone || '................';
+
+  return `এতদ্বারা প্রত্যয়ন করা যাইতেছে যে, ${deadName}, পিতা/স্বামী: ${father}, বয়স: ${age} বছর, গত ${deathDate} তারিখে ইন্তেকাল করিয়াছেন। তাঁহার জানাজা নামাজ ও দাফনকার্য সুষ্ঠুভাবে সম্পন্ন হইয়াছে। আবেদনকারী ${applicant} (সম্পর্ক: ${relation}, ফোন: ${phone}) সামাজিক প্রয়োজনে এই প্রত্যয়নপত্র চাহিয়াছেন। আমি তাঁহার রুহের মাগফিরাত কামনা করি।`;
 }
 
 function openCertEditor(index) {
@@ -95,7 +163,7 @@ function openCertEditor(index) {
   document.getElementById('edit-applicant').value = d.Applicant || '';
   document.getElementById('edit-relation').value = d.Relation || '';
   document.getElementById('edit-phone').value = d.Phone || '';
-  document.getElementById('edit-details').value = d.Details || '';
+  document.getElementById('edit-bayan').value = buildDefaultBayan(d);
 
   const editor = document.getElementById('cert-editor');
   editor.style.display = 'block';
@@ -114,13 +182,13 @@ function printEditedCertificate() {
   const applicant = escapeHTML(document.getElementById('edit-applicant').value.trim());
   const relation = escapeHTML(document.getElementById('edit-relation').value.trim());
   const phone = escapeHTML(document.getElementById('edit-phone').value.trim());
-  const details = escapeHTML(document.getElementById('edit-details').value.trim());
+  const bayan = escapeHTML(document.getElementById('edit-bayan').value.trim());
 
   document.getElementById('print-area').innerHTML = `
     <div class="letterhead-sheet">
       <div class="lh-top">
         <div class="lh-icon">🕌</div>
-        <h1 class="lh-title-bn">পাইকারডাঙ্গা বায়তুন-নূর জামে মসজিদ</h1>
+        <h1 class="lh-title-bn">পাইকারডাঙ্গা উত্তরপাড়া  বায়তুন-নূর জামে মসজিদ</h1>
         <div class="lh-title-en">PAIKARDANGA BAITUN-NOOR JAME MASJID</div>
         <p class="lh-address">পাইকারডাঙ্গা, ইটিন্ডা, বসিরহাট, উত্তর ২৪ পরগনা, পশ্চিমবঙ্গ - ৭৪৩২৯২</p>
         <p class="lh-contact">Phone / WhatsApp: 9635194517 | Email: biswasgraminseva@gmail.com</p>
@@ -136,35 +204,181 @@ function printEditedCertificate() {
         <p class="cert-row"><b>আবেদনকারীর নাম:</b> ${applicant}</p>
         <p class="cert-row"><b>সম্পর্ক (Relation):</b> ${relation}</p>
         <p class="cert-row"><b>আবেদনকারীর ফোন নম্বর:</b> ${phone}</p>
-        ${details ? `<p class="cert-row"><b>অতিরিক্ত বিবরণ:</b> ${details}</p>` : ''}
+        <div class="cert-bayan"><b>বয়ান:</b> ${bayan}</div>
       </div>
 
       <div class="lh-footer">
+        <div class="triple-signatures">
+          <div class="sig-box">
+            <div class="sig-line">.......................</div>
+            <div>ইমামের স্বাক্ষর</div>
+          </div>
+          <div class="sig-box">
+            <div class="sig-line">.......................</div>
+            <div>সভাপতির স্বাক্ষর</div>
+          </div>
+          <div class="sig-box">
+            <div class="sig-line">.......................</div>
+            <div>সম্পাদকের স্বাক্ষর</div>
+          </div>
+        </div>
         <hr class="lh-divider">
-        <p class="lh-sig">.......................<br>সেক্রেটারির স্বাক্ষর</p>
-        <p class="lh-sec">Secretary: - সেক্রেটারি: </p>
+        <p class="lh-sec">Masjid Commitee  .......... (asbiswas) </p>
       </div>
     </div>
   `;
   window.print();
 }
 
+function normalizeAccountRecord(item) {
+  const rawType = String(item.Type || item.type || '').toLowerCase();
+  const isIncome = rawType.includes('income') || rawType.includes('আয়') || rawType.includes('আয়');
+  const amount = Number(item.Amount ?? item.amount ?? 0) || 0;
+  return {
+    row: item.row || item.Row || '',
+    date: item.Date || item.date || item.Timestamp || '',
+    category: isIncome ? 'আয়' : 'ব্যয়',
+    isIncome,
+    title: item.Title || item.title || item.Description || item.Particulars || '',
+    amount
+  };
+}
+
+function renderAdminAccounts(rows) {
+  adminAccountsData = Array.isArray(rows) ? rows.map(normalizeAccountRecord) : [];
+  let totalIncome = 0;
+  let totalExpense = 0;
+  adminAccountsData.forEach(r => {
+    if (r.isIncome) totalIncome += r.amount;
+    else totalExpense += r.amount;
+  });
+
+  document.getElementById('admin-total-income').innerText = `₹${totalIncome.toLocaleString('en-IN')}`;
+  document.getElementById('admin-total-expense').innerText = `₹${totalExpense.toLocaleString('en-IN')}`;
+  document.getElementById('admin-balance').innerText = `₹${(totalIncome - totalExpense).toLocaleString('en-IN')}`;
+
+  const listEl = document.getElementById('admin-account-list');
+  if (!adminAccountsData.length) {
+    listEl.innerHTML = `<p class="notice">কোনো আয় বা ব্যয়ের হিসাব নেই।</p>`;
+    return;
+  }
+
+  listEl.innerHTML = adminAccountsData.map(r => `
+    <div class="notice" style="border-left-color:${r.isIncome ? '#27ae60' : '#e74c3c'};">
+      <b>${escapeHTML(r.category)}</b> — ${escapeHTML(r.title)}<br>
+      <span>পরিমাণ: <b>₹${Number(r.amount).toLocaleString('en-IN')}</b></span> |
+      <small>${escapeHTML(r.date)}</small>
+      ${r.row ? `<br><button type="button" onclick="deleteAccountEntry(${Number(r.row)})" style="background:#c0392b; padding:6px 12px; font-size:12px;">🗑️ মুছুন</button>` : ''}
+    </div>
+  `).join('');
+}
+
+async function addAccountEntry(e) {
+  e.preventDefault();
+  const payload = {
+    type: "account",
+    accType: document.getElementById('acc-type').value,
+    date: document.getElementById('acc-date').value,
+    title: document.getElementById('acc-title').value.trim(),
+    amount: Number(document.getElementById('acc-amount').value)
+  };
+
+  try {
+    await fetch(API_URL, {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(payload)
+    });
+    alert("হিসাব যুক্ত হয়েছে। ২ সেকেন্ড পর আপডেট হবে।");
+    document.getElementById('acc-title').value = '';
+    document.getElementById('acc-amount').value = '';
+    setTimeout(loadPanel, 2000);
+  } catch (err) {
+    console.error("Add account error:", err);
+    alert("হিসাব সেভ করা যায়নি।");
+  }
+}
+
+async function deleteAccountEntry(row) {
+  if (!confirm("আপনি কি এই হিসাবটি মুছে ফেলতে চান?")) return;
+  try {
+    await fetch(API_URL, {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ type: "delete_account", row })
+    });
+    alert("হিসাব মুছে ফেলার অনুরোধ পাঠানো হয়েছে। ২ সেকেন্ড পর রিফ্রেশ হবে।");
+    setTimeout(loadPanel, 2000);
+  } catch (err) {
+    console.error("Delete account error:", err);
+    alert("মুছে ফেলা যায়নি।");
+  }
+}
+
+function downloadAdminAccountsExcel() {
+  if (!adminAccountsData.length) {
+    alert("ডাউনলোড করার মতো কোনো হিসাব নেই।");
+    return;
+  }
+
+  let totalIncome = 0;
+  let totalExpense = 0;
+  adminAccountsData.forEach(r => {
+    if (r.isIncome) totalIncome += r.amount;
+    else totalExpense += r.amount;
+  });
+
+  const csvRows = [
+    ["তারিখ", "ধরন", "বিবরণ", "টাকার পরিমাণ"],
+    ...adminAccountsData.map(r => [r.date, r.category, r.title, r.amount]),
+    [],
+    ["মোট আয়", totalIncome],
+    ["মোট ব্যয়", totalExpense],
+    ["বর্তমান স্থিতি", totalIncome - totalExpense]
+  ];
+
+  const csvContent = csvRows
+    .map(row => row.map(cell => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(","))
+    .join("\n");
+
+  const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.setAttribute("download", "PBNJ_Masjid_Admin_Accounts.csv");
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
 async function loadPanel() {
   document.getElementById('complaint-list').innerText = "লোড হচ্ছে...";
   document.getElementById('advice-list').innerText = "লোড হচ্ছে...";
   document.getElementById('death-list').innerText = "লোড হচ্ছে...";
+  document.getElementById('admin-account-list').innerText = "হিসাব লোড হচ্ছে...";
 
   try {
-    const [cRes, aRes, dRes] = await Promise.all([
+    const [cRes, aRes, dRes, accRes] = await Promise.all([
       fetch(API_URL + "?type=complaints"),
       fetch(API_URL + "?type=advices"),
-      fetch(API_URL + "?type=deaths")
+      fetch(API_URL + "?type=deaths"),
+      fetch(API_URL + "?type=accounts").catch(() => null)
     ]);
 
     const complaints = await cRes.json();
     const advices = await aRes.json();
     const deaths = await dRes.json();
     deathsData = Array.isArray(deaths) ? deaths : [];
+
+    if (accRes && accRes.ok) {
+      const accJson = await accRes.json();
+      renderAdminAccounts(accJson);
+    } else {
+      renderAdminAccounts([]);
+    }
 
     document.getElementById('complaint-list').innerHTML = (Array.isArray(complaints) && complaints.length)
       ? complaints.map(c => `
@@ -205,6 +419,7 @@ async function loadPanel() {
     document.getElementById('complaint-list').innerHTML = errMsg;
     document.getElementById('advice-list').innerHTML = errMsg;
     document.getElementById('death-list').innerHTML = errMsg;
+    document.getElementById('admin-account-list').innerHTML = errMsg;
   }
 }
 
